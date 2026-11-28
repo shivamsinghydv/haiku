@@ -303,8 +303,23 @@ LegacyBootMenu::~LegacyBootMenu()
 bool
 LegacyBootMenu::IsInstalled(const BootDrive& drive)
 {
-	// TODO: detect bootman
-	return false;
+	int fd = open(drive.Path(), O_RDONLY);
+	if (fd < 0)
+		return false;
+
+	MasterBootRecord mbr;
+	ssize_t bytesRead = read(fd, &mbr, sizeof(mbr));
+	close(fd);
+	if (bytesRead != sizeof(mbr))
+		return false;
+
+	if (!_IsValid(&mbr))
+		return false;
+
+	// The boot loader code in the first sector is the same on every
+	// install. The rest of the MBR belongs to the disk (see
+	// _CopyPartitionTable()), so only the code part is compared.
+	return memcmp(mbr.bootLoader, kBootLoader, sizeof(mbr.bootLoader)) == 0;
 }
 
 
